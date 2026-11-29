@@ -104,6 +104,7 @@ audio{width:100%;margin-top:10px}
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.4.4/dist/abcjs-basic-min.js"></script>
 <script src="basic-pitch.js"></script>
+<script src="model/weights.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -136,11 +137,17 @@ async function synthDemo(){
   return (await off.startRendering()).getChannelData(0);
 }
 
+// model.json is fetched; the weights come base64-encoded from model/weights.js
+async function loadModel(){
+  const j=await (await fetch('model/model.json')).json();
+  const bin=Uint8Array.from(atob(window.BP_WEIGHTS),c=>c.charCodeAt(0)).buffer;
+  return tf.loadGraphModel({load:async()=>({modelTopology:j.modelTopology,weightSpecs:j.weightsManifest.flatMap(m=>m.weights),weightData:bin,format:j.format,generatedBy:j.generatedBy,convertedBy:j.convertedBy,signature:j.signature,userDefinedMetadata:j.userDefinedMetadata})});
+}
 async function runAI(mono,label){
   $('demo').disabled=true;
   try{
     msg('AI 모델 불러오는 중…',.02);
-    if(!model){try{await tf.setBackend('webgl')}catch(e){await tf.setBackend('cpu')}model=new BP.BasicPitch(tf.loadGraphModel('model/model.json'))}
+    if(!model){try{await tf.setBackend('webgl')}catch(e){await tf.setBackend('cpu')}model=new BP.BasicPitch(loadModel())}
     const fr=[],on=[],ct=[];
     await model.evaluateModel(mono,(f,o,c)=>{fr.push(...f);on.push(...o);ct.push(...c)},p=>msg(`음 인식 중… ${Math.round(p*100)}%`,.05+p*.95));
     st.raw={fr,on};st.src=label;
